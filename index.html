@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta name="theme-color" content="#060911" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Silvester LEJ" />
+  <title>Leipzig Silvester-Karte · Sichtfeld 8. OG &amp; Verbotszonen</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%230b101c'/%3E%3Ccircle cx='64' cy='64' r='44' fill='none' stroke='%2338bdf8' stroke-width='3' stroke-dasharray='6 5' opacity='0.7'/%3E%3Cpath d='M64 64 L26 32 A48 48 0 0 1 102 32 Z' fill='rgba(251,191,36,0.25)' stroke='%23fbbf24' stroke-width='3'/%3E%3Ccircle cx='64' cy='64' r='10' fill='%23fbbf24' stroke='%23ffffff' stroke-width='3'/%3E%3Ccircle cx='42' cy='36' r='5' fill='%2310b981'/%3E%3Ccircle cx='88' cy='40' r='5' fill='%23ef4444'/%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%230b101c'/%3E%3Ccircle cx='64' cy='64' r='44' fill='none' stroke='%2338bdf8' stroke-width='3' stroke-dasharray='6 5' opacity='0.7'/%3E%3Cpath d='M64 64 L26 32 A48 48 0 0 1 102 32 Z' fill='rgba(251,191,36,0.25)' stroke='%23fbbf24' stroke-width='3'/%3E%3Ccircle cx='64' cy='64' r='10' fill='%23fbbf24' stroke='%23ffffff' stroke-width='3'/%3E%3Ccircle cx='42' cy='36' r='5' fill='%2310b981'/%3E%3Ccircle cx='88' cy='40' r='5' fill='%23ef4444'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <style>
+    :root {
+      --bg-glass: rgba(10, 15, 28, 0.88);
+      --bg-glass-solid: rgba(13, 19, 34, 0.96);
+      --border-glass: rgba(148, 163, 184, 0.22);
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --gold: #fbbf24;
+      --red: #ef4444;
+      --crimson: #dc2626;
+      --amber: #f59e0b;
+      --cyan: #38bdf8;
+      --emerald: #34d399;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+      background: #060911;
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 13px;
+      line-height: 1.4;
+    }
+
+    #map {
+      width: 100%;
+      height: 100%;
+      background: #090d16;
+    }
+
+    .svg-defs-holder {
+      position: absolute;
+      width: 0;
+      height: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .leaflet-tile-pane.tile-dark-filter {
+      filter: invert(95%) hue-rotate(180deg) brightness(95%) contrast(94%) saturate(68%);
+    }
+
+    .zone-verbot-circle { fill: url(#hatch-verbot) !important; fill-opacity: 0.9 !important; }
+    .zone-nsg-poly { fill: url(#hatch-nsg) !important; fill-opacity: 0.9 !important; }
+    .zone-lsg-poly { fill: url(#hatch-lsg) !important; fill-opacity: 0.85 !important; }
+    .tower-shadow-poly { fill: url(#hatch-tower) !important; fill-opacity: 0.9 !important; }
+    .zone-custom-poly { fill: url(#hatch-custom) !important; fill-opacity: 0.9 !important; }
+
+    .glass-card {
+      background: var(--bg-glass);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border-glass);
+      border-radius: 14px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+      color: var(--text-main);
+    }
+
+    .header-box {
+      position: fixed;
+      top: calc(12px + var(--safe-top));
+      left: calc(12px + var(--safe-left));
+      z-index: 950;
+      max-width: min(375px, calc(100vw - 84px));
+      padding: 10px 13px;
+      pointer-events: auto;
+    }
+
+    .header-title {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: #fff;
+    }
+
+    .header-sub {
+      margin-top: 2px;
+      font-size: 11.5px;
+      color: var(--gold);
+      font-weight: 500;
+    }
+
+    .header-notice {
+      margin-top: 6px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.28);
+      font-size: 11px;
+      color: #fecaca;
+      line-height: 1.35;
+    }
+
+    .header-notice code { color: #fde68a; font-size: 10.5px; }
+
+    .control-wrapper {
+      position: fixed;
+      top: calc(12px + var(--safe-top));
+      right: calc(12px + var(--safe-right));
+      z-index: 1000;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+      max-height: calc(100dvh - 24px - var(--safe-top) - var(--safe-bottom));
+    }
+
+    .panel-toggle-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 9px 13px;
+      border-radius: 12px;
+      background: var(--bg-glass-solid);
+      border: 1px solid var(--border-glass);
+      color: var(--text-main);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      touch-action: manipulation;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    }
+
+    .panel-toggle-btn:hover { border-color: rgba(251, 191, 36, 0.5); }
+
+    .control-panel {
+      width: 324px;
+      max-width: calc(100vw - 24px);
+      max-height: calc(100dvh - 76px - var(--safe-top) - var(--safe-bottom));
+      overflow-y: auto;
+      padding: 13px 14px;
+      overscroll-behavior: contain;
+    }
+
+    .control-panel.collapsed { display: none; }
+
+    .section-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin: 12px 0 7px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .section-title:first-child { margin-top: 0; }
+
+    .slider-row { margin-bottom: 10px; }
+
+    .slider-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      margin-bottom: 4px;
+    }
+
+    .slider-val {
+      font-variant-numeric: tabular-nums;
+      font-weight: 700;
+      color: var(--gold);
+      background: rgba(251, 191, 36, 0.12);
+      padding: 1px 7px;
+      border-radius: 6px;
+      border: 1px solid rgba(251, 191, 36, 0.25);
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 24px;
+      background: transparent;
+      cursor: pointer;
+      touch-action: manipulation;
+      margin: 0;
+    }
+
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.26);
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--gold);
+      border: 2px solid #0b101c;
+      margin-top: -6px;
+      box-shadow: 0 0 10px rgba(251, 191, 36, 0.65);
+    }
+
+    .preset-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 5px;
+      margin-bottom: 10px;
+    }
+    .preset-tight { margin-bottom: 6px; }
+
+    .btn-chip {
+      padding: 6px 8px;
+      border-radius: 8px;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      background: rgba(30, 41, 59, 0.65);
+      color: #e2e8f0;
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      text-align: center;
+      touch-action: manipulation;
+      transition: all 0.15s ease;
+    }
+    .btn-chip:hover {
+      border-color: var(--gold);
+      color: #fff;
+      background: rgba(251, 191, 36, 0.14);
+    }
+    .btn-mini { padding: 2px 7px; font-size: 10.5px; }
+
+    .basemap-box {
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      border-radius: 9px;
+      padding: 7px 8px;
+    }
+
+    .basemap-select {
+      width: 100%;
+      padding: 6px 8px;
+      border-radius: 7px;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      background: #0b1220;
+      color: #f8fafc;
+      font-size: 12px;
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    .tile-status { margin-top: 5px; font-size: 10.8px; color: #7dd3fc; }
+
+    .layer-list { display: flex; flex-direction: column; gap: 6px; }
+
+    .toggle-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 8px;
+      border-radius: 9px;
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(148, 163, 184, 0.12);
+      cursor: pointer;
+      user-select: none;
+      touch-action: manipulation;
+    }
+
+    .toggle-label { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #e2e8f0; }
+
+    .toggle-item input[type="checkbox"] {
+      accent-color: var(--gold);
+      width: 16px;
+      height: 16px;
+      cursor: pointer;
+      margin: 0;
+    }
+    .toggle-item input[type="checkbox"]:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .upload-box {
+      margin-top: 4px;
+      padding: 9px 10px;
+      border-radius: 10px;
+      background: rgba(30, 41, 59, 0.55);
+      border: 1px dashed rgba(148, 163, 184, 0.35);
+    }
+
+    .upload-actions { display: flex; gap: 6px; align-items: center; }
+
+    .btn-upload {
+      flex: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      color: #bae6fd;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .btn-clear {
+      padding: 7px 9px;
+      border-radius: 8px;
+      background: rgba(239, 68, 68, 0.16);
+      border: 1px solid rgba(239, 68, 68, 0.38);
+      color: #fecaca;
+      font-size: 11px;
+      cursor: pointer;
+      display: none;
+    }
+
+    .upload-status { margin-top: 6px; font-size: 10.8px; color: var(--text-muted); word-break: break-word; }
+
+    .btn-reset {
+      margin-top: 10px;
+      width: 100%;
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      background: rgba(15, 23, 42, 0.72);
+      color: #cbd5e1;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .legend-box {
+      position: fixed;
+      bottom: calc(12px + var(--safe-bottom));
+      left: calc(12px + var(--safe-left));
+      z-index: 950;
+      width: min(320px, calc(100vw - 74px));
+      padding: 10px 12px;
+    }
+
+    .legend-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 700;
+      color: #fff;
+      touch-action: manipulation;
+    }
+
+    .legend-body { margin-top: 8px; display: flex; flex-direction: column; gap: 5px; }
+    .legend-body.collapsed { display: none; }
+    .legend-row { display: flex; align-items: center; gap: 8px; font-size: 11.2px; color: #cbd5e1; }
+
+    .swatch { width: 14px; height: 14px; border-radius: 4px; flex-shrink: 0; }
+    .swatch-gold { background: radial-gradient(circle, #fde047 25%, #d97706 100%); border: 1.5px solid #fff; border-radius: 50%; }
+    .swatch-verbot { background: repeating-linear-gradient(45deg, rgba(239,68,68,0.22), rgba(239,68,68,0.22) 3px, rgba(248,113,113,0.8) 3px, rgba(248,113,113,0.8) 5px); border: 1px solid #ef4444; border-radius: 50%; }
+    .swatch-nsg { background: repeating-linear-gradient(-45deg, rgba(220,38,38,0.28), rgba(220,38,38,0.28) 3px, rgba(220,38,38,0.85) 3px, rgba(220,38,38,0.85) 5px); border: 1px solid #dc2626; }
+    .swatch-lsg { background: repeating-linear-gradient(45deg, rgba(245,158,11,0.16), rgba(245,158,11,0.16) 3px, rgba(245,158,11,0.68) 3px, rgba(245,158,11,0.68) 5px); border: 1px solid #f59e0b; }
+    .swatch-custom { background: repeating-linear-gradient(-35deg, rgba(168,85,247,0.2), rgba(168,85,247,0.2) 3px, rgba(192,132,252,0.85) 3px, rgba(192,132,252,0.85) 5px); border: 1px solid #c084fc; }
+    .swatch-tower { background: repeating-linear-gradient(45deg, rgba(244,63,94,0.25), rgba(244,63,94,0.25) 2px, rgba(244,63,94,0.88) 2px, rgba(244,63,94,0.88) 4px); border: 1px solid #fb7185; }
+    .swatch-spot { background: #10b981; border: 1.5px solid #a7f3d0; border-radius: 50%; }
+    .swatch-ring { border: 1.5px dashed var(--cyan); background: transparent; border-radius: 50%; }
+
+    .official-link {
+      margin-top: 7px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: rgba(251, 191, 36, 0.14);
+      border: 1px solid rgba(251, 191, 36, 0.42);
+      color: #fde68a;
+      text-decoration: none;
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+
+    .leaflet-popup-content-wrapper, .leaflet-popup-tip {
+      background: rgba(13, 19, 34, 0.96) !important;
+      color: #f1f5f9 !important;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+    }
+    .leaflet-popup-content-wrapper { border-radius: 12px !important; }
+    .leaflet-popup-content { margin: 11px 13px !important; font-size: 12.2px !important; line-height: 1.45 !important; min-width: 205px; max-width: 265px; }
+    .leaflet-control-zoom { border: 1px solid var(--border-glass) !important; border-radius: 10px !important; overflow: hidden; margin-bottom: calc(14px + var(--safe-bottom)) !important; margin-right: calc(12px + var(--safe-right)) !important; }
+    .leaflet-control-zoom a { background: var(--bg-glass-solid) !important; color: #f1f5f9 !important; border-color: rgba(148, 163, 184, 0.2) !important; width: 34px !important; height: 34px !important; line-height: 34px !important; }
+    .leaflet-control-attribution { background: rgba(9, 13, 22, 0.78) !important; color: #94a3b8 !important; font-size: 9.5px !important; padding: 2px 6px !important; }
+
+    .anchor-marker { position: relative; width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; }
+    .anchor-pulse { position: absolute; width: 26px; height: 26px; border-radius: 50%; background: rgba(251, 191, 36, 0.45); animation: pulseGold 2.4s infinite ease-out; }
+    .anchor-core { position: relative; width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fef08a, #f59e0b 70%, #b45309); border: 2.5px solid #ffffff; box-shadow: 0 0 14px rgba(251, 191, 36, 0.95); }
+    @keyframes pulseGold { 0% { transform: scale(0.7); opacity: 0.9; } 75% { transform: scale(1.9); opacity: 0; } 100% { transform: scale(1.9); opacity: 0; } }
+
+    .tower-marker { width: 18px; height: 18px; border-radius: 4px; transform: rotate(45deg); background: #e11d48; border: 2px solid #ffe4e6; }
+    .spot-marker { width: 16px; height: 16px; border-radius: 50%; background: #10b981; border: 2px solid #ecfdf5; }
+    .spot-marker.blocked { background: #fb7185; border-color: #fff1f2; }
+    .spot-marker.horizon { background: #38bdf8; border-color: #e0f2fe; }
+    .ring-label { background: rgba(10, 15, 28, 0.86); border: 1px solid rgba(56, 189, 248, 0.45); color: #7dd3fc; padding: 1px 6px; border-radius: 999px; font-size: 10.5px; font-weight: 700; white-space: nowrap; pointer-events: none; }
+
+    .pop-title { font-size: 13.5px; font-weight: 700; color: #fff; margin-bottom: 4px; }
+    .pop-meta { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin: 6px 0; font-size: 11.5px; }
+    .pop-k { color: #94a3b8; }
+    .pop-v { color: #f8fafc; font-weight: 600; }
+    .pop-badge { display: inline-block; padding: 2px 7px; border-radius: 6px; font-size: 10.8px; font-weight: 700; margin-bottom: 5px; }
+    .badge-high { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.45); }
+    .badge-med { background: rgba(245, 158, 11, 0.2); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.45); }
+    .badge-horiz { background: rgba(56, 189, 248, 0.18); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.45); }
+    .badge-block { background: rgba(244, 63, 94, 0.22); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.5); }
+    .badge-custom { background: rgba(168, 85, 247, 0.22); color: #e9d5ff; border: 1px solid rgba(192, 132, 252, 0.5); }
+    .pop-note { margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(148, 163, 184, 0.2); font-size: 11.2px; color: #cbd5e1; }
+
+    @media (max-width: 767px) {
+      .header-box { max-width: calc(100vw - 142px); padding: 8px 10px; }
+      .header-title { font-size: 12.8px; }
+      .header-sub { font-size: 10.5px; }
+      .header-notice { display: none; }
+      .legend-box { width: min(260px, calc(100vw - 74px)); padding: 8px 10px; }
+      .panel-toggle-btn { padding: 8px 11px; font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <svg aria-hidden="true" class="svg-defs-holder">
+    <defs id="global-hatch-defs">
+      <pattern id="hatch-verbot" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <rect width="8" height="8" fill="rgba(239, 68, 68, 0.16)" />
+        <line x1="0" y1="0" x2="0" y2="8" stroke="rgba(248, 113, 113, 0.72)" stroke-width="2.2" />
+      </pattern>
+      <pattern id="hatch-nsg" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
+        <rect width="9" height="9" fill="rgba(220, 38, 38, 0.24)" />
+        <line x1="0" y1="0" x2="0" y2="9" stroke="rgba(239, 68, 68, 0.85)" stroke-width="2.6" />
+        <line x1="0" y1="0" x2="9" y2="0" stroke="rgba(220, 38, 38, 0.45)" stroke-width="1.2" />
+      </pattern>
+      <pattern id="hatch-lsg" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <rect width="10" height="10" fill="rgba(245, 158, 11, 0.11)" />
+        <line x1="0" y1="0" x2="0" y2="10" stroke="rgba(251, 191, 36, 0.56)" stroke-width="2" />
+      </pattern>
+      <pattern id="hatch-tower" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <rect width="7" height="7" fill="rgba(225, 29, 72, 0.22)" />
+        <line x1="0" y1="0" x2="0" y2="7" stroke="rgba(251, 113, 133, 0.78)" stroke-width="2.1" />
+      </pattern>
+      <pattern id="hatch-custom" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(-35)">
+        <rect width="8" height="8" fill="rgba(168, 85, 247, 0.18)" />
+        <line x1="0" y1="0" x2="0" y2="8" stroke="rgba(192, 132, 252, 0.82)" stroke-width="2.2" />
+      </pattern>
+    </defs>
+  </svg>
+
+  <div id="map"></div>
+
+  <header class="glass-card header-box" id="headerBox">
+    <div class="header-title">🎆 Leipzig Silvester-Karte</div>
+    <div class="header-sub">8. OG · Motel One Leipzig-Post (Zufahrt Querstraße 13)</div>
+    <div class="header-notice">
+      <strong>Backup-Hinweis:</strong> Keine pauschale Innenstadt-Sperrzone, sondern rund <strong>260 sensible Einzelbereiche</strong>. Verbindlich ist ausschließlich <code>geo.leipzig.de</code>.
+    </div>
+  </header>
+
+  <aside class="control-wrapper">
+    <button class="panel-toggle-btn" id="panelToggleBtn" type="button" aria-expanded="true">
+      <span>⚙️ Sichtfeld &amp; Layer</span>
+      <span id="panelChevron">▾</span>
+    </button>
+
+    <div class="glass-card control-panel" id="controlPanel">
+      <div class="section-title">
+        <span>Sichtfeld (8. OG · ~27 m Höhe)</span>
+        <button class="btn-chip btn-mini" id="btnCenterAnchor" type="button">Anker</button>
+      </div>
+
+      <div class="slider-row">
+        <div class="slider-header">
+          <label for="azimutSlider">Azimut (Blickrichtung)</label>
+          <span class="slider-val" id="azimutVal">225° · SW</span>
+        </div>
+        <input id="azimutSlider" type="range" min="0" max="359" step="1" value="225" />
+      </div>
+
+      <div class="slider-row">
+        <div class="slider-header">
+          <label for="fovSlider">Öffnungswinkel (FOV)</label>
+          <span class="slider-val" id="fovVal">115°</span>
+        </div>
+        <input id="fovSlider" type="range" min="30" max="360" step="1" value="115" />
+      </div>
+
+      <div class="preset-grid">
+        <button class="btn-chip" type="button" data-az="225" data-fov="115">SW · Augustusplatz</button>
+        <button class="btn-chip" type="button" data-az="90" data-fov="120">Ost · Querstraße</button>
+        <button class="btn-chip" type="button" data-az="305" data-fov="115">NW · Innenstadt</button>
+        <button class="btn-chip" type="button" data-az="0" data-fov="360">360° · Dachterrasse</button>
+      </div>
+
+      <div class="preset-grid preset-tight">
+        <button class="btn-chip" id="btnFitCity" type="button">🗺️ Ganz Leipzig</button>
+        <button class="btn-chip" id="btnFitFov" type="button">🔭 4-km-Nahbereich</button>
+      </div>
+
+      <div class="section-title">Basiskarte (schlüsselfrei)</div>
+      <div class="basemap-box">
+        <select id="basemapSelect" class="basemap-select" aria-label="Basiskarte auswählen">
+          <option value="osm-dark">OSM Dark (Detail · Standard)</option>
+          <option value="esri-dark">Esri Dark Gray (Nativ)</option>
+          <option value="osm-de-dark">OSM Deutschland Dark</option>
+          <option value="osm-light">OSM Hell (Tagesansicht)</option>
+        </select>
+        <div class="tile-status" id="tileStatus">Tiles aktiv: OSM Dark (schlüsselfrei)</div>
+      </div>
+
+      <div class="section-title">Karten-Layer</div>
+      <div class="layer-list">
+        <label class="toggle-item">
+          <span class="toggle-label">🔭 Sichtfeld-Sektor &amp; &gt;4-km-Dämpfung</span>
+          <input type="checkbox" id="chkFov" checked />
+        </label>
+        <label class="toggle-item">
+          <span class="toggle-label">🏢 Panorama-Tower-Schattenkeil</span>
+          <input type="checkbox" id="chkTower" checked />
+        </label>
+        <label class="toggle-item">
+          <span class="toggle-label">⭕ Distanzringe (0,5 / 1,5 / 4 km)</span>
+          <input type="checkbox" id="chkRings" checked />
+        </label>
+        <label class="toggle-item">
+          <span class="toggle-label">🚫 Rekonstruierte Verbotszonen</span>
+          <input type="checkbox" id="chkZones" checked />
+        </label>
+        <label class="toggle-item">
+          <span class="toggle-label" id="lblCustomGeojson">📂 Eigener GeoJSON-Import (0)</span>
+          <input type="checkbox" id="chkCustomGeojson" checked disabled />
+        </label>
+        <label class="toggle-item">
+          <span class="toggle-label" id="lblSpots">✨ Feuerwerk-Spots</span>
+          <input type="checkbox" id="chkSpots" checked />
+        </label>
+      </div>
+
+      <div class="section-title">GeoJSON-Import &amp; Datenstand</div>
+      <div class="upload-box">
+        <div class="upload-actions">
+          <label class="btn-upload" for="geojsonUpload">📂 GeoJSON nachladen</label>
+          <input id="geojsonUpload" type="file" accept=".geojson,.json,application/geo+json,application/json" hidden />
+          <button class="btn-clear" id="btnClearGeojson" type="button">Leeren</button>
+        </div>
+        <div class="upload-status" id="zonesStatus">Initialisiere Verbotszonen …</div>
+        <div class="upload-status" id="uploadStatus">Kein eigener GeoJSON-Export geladen.</div>
+      </div>
+
+      <button class="btn-reset" id="btnResetSettings" type="button">↺ Einstellungen zurücksetzen</button>
+    </div>
+  </aside>
+
+  <section class="glass-card legend-box" id="legendBox">
+    <div class="legend-head" id="legendToggle" role="button" tabindex="0" aria-expanded="true">
+      <span>Legende &amp; Offizielle Karte</span>
+      <span id="legendChevron">▾</span>
+    </div>
+    <div class="legend-body" id="legendBody">
+      <div class="legend-row"><span class="swatch swatch-gold"></span><span>Motel One Leipzig-Post (8. OG Anker)</span></div>
+      <div class="legend-row"><span class="swatch swatch-verbot"></span><span>Sensible Einrichtung (~150 m Verbot)</span></div>
+      <div class="legend-row"><span class="swatch swatch-nsg"></span><span>NSG / FND (Feuerwerk strikt verboten)</span></div>
+      <div class="legend-row"><span class="swatch swatch-lsg"></span><span>LSG / Auwald (Genehmigung / Wildtiere)</span></div>
+      <div class="legend-row"><span class="swatch swatch-custom"></span><span>Eigener GeoJSON-Import (separat schaltbar)</span></div>
+      <div class="legend-row"><span class="swatch swatch-tower"></span><span>Panorama-Tower-Keil (~237°–252° SW)</span></div>
+      <div class="legend-row"><span class="swatch swatch-ring"></span><span>Distanzringe: 0,5 km · 1,5 km · 4 km</span></div>
+      <div class="legend-row"><span class="swatch swatch-spot"></span><span>Feuerwerk-Spot (Klick = Sicht &amp; Regeln)</span></div>
+      <a
+        class="official-link"
+        href="https://geo.leipzig.de/portal/apps/experiencebuilder/experience/?id=a472ef70d249436688f1c0c76e52a8d9#data_s=id%3Awidget_415_output_config_default_geocode_utility_2_0%3A0"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        🔗 Offizielle Verbotskarte prüfen
+      </a>
+    </div>
+  </section>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'leipzig-silvester-karte-v2';
+      const DEFAULT_STATE = {
+        azimut: 225,
+        fov: 115,
+        basemap: 'osm-dark',
+        layers: { fov: true, tower: true, rings: true, zones: true, customGeojson: true, spots: true }
+      };
+
+      const ANCHOR = { lat: 51.33892, lng: 12.38267, title: 'Motel One Leipzig-Post', address: 'Grimmaischer Steinweg 1 · Tiefgarage Querstraße 13, 04103 Leipzig' };
+      const TOWER = { lat: 51.33787, lng: 12.37908, name: 'Panorama Tower / City-Hochhaus', halfWidthAngleDeg: 7.5 };
+
+      const EARTH_R = 6371000;
+      const DEG2RAD = Math.PI / 180;
+      const RAD2DEG = 180 / Math.PI;
+
+      const FIREWORK_SPOTS = [
+        { name: 'Augustusplatz (Ost-/Nordseite vor Oper)', lat: 51.33965, lng: 12.38130, category: 'Zentraler Platz (mit Auflagen)', note: 'Keine pauschale Sperrzone, jedoch sehr hoher Andrang; Abstand zu Kirchen & Tram-Leitungen einhalten.' },
+        { name: 'Fockeberg (Plateau, Südvorstadt)', lat: 51.31750, lng: 12.36220, category: 'Aussichtspunkt (153 m ü. NN)', note: 'Panoramablick über Leipzig; LSG/NSG Auwald westlich/südlich beachten.' },
+        { name: 'Völkerschlachtdenkmal-Umfeld', lat: 51.31380, lng: 12.41140, category: 'Offene Platzachse', note: 'Nicht in den Südfriedhof, Parkgehölze oder Richtung Kliniken/Heime schießen.' },
+        { name: 'Clara-Zetkin-Park – Sachsenbrücke', lat: 51.33030, lng: 12.35416, category: 'Park-Treffpunkt (LSG Auwald)', note: 'Liegt im LSG Auwald; vom 8. OG genau hinter dem Panorama Tower.' },
+        { name: 'Festwiese / Sportforum', lat: 51.34083, lng: 12.35139, category: 'Große offene Fläche', note: 'Westlich grenzt das Elsterbecken/Auwald-LSG an.' },
+        { name: 'Lene-Voigt-Park (Reudnitz)', lat: 51.33432, lng: 12.39878, category: 'Stadtteilpark Ost', note: 'Schutzradien umliegender Pflegeheime/Kitas beachten.' }
+      ];
+
+      const ZONES_GEOJSON = {
+        type: 'FeatureCollection',
+        features: [
+          { type: 'Feature', properties: { zoneType: 'NSG', name: 'NSG Burgaue', rule: 'Feuerwerk ganzjährig strikt verboten.' }, geometry: { type: 'Polygon', coordinates: [[[12.2680, 51.3688], [12.3045, 51.3712], [12.3205, 51.3642], [12.2975, 51.3575], [12.2680, 51.3688]]] } },
+          { type: 'Feature', properties: { zoneType: 'LSG', name: 'LSG Leipziger Auwald (Zentral)', rule: 'Wild- und Zootierschutz beachten.' }, geometry: { type: 'Polygon', coordinates: [[[12.3435, 51.3555], [12.3665, 51.3465], [12.3645, 51.3250], [12.3445, 51.3345], [12.3435, 51.3555]]] } },
+          { type: 'Feature', properties: { zoneType: 'facility', name: 'Nikolaikirche', category: 'Kirche', district: 'Mitte', radiusM: 150 }, geometry: { type: 'Point', coordinates: [12.3785, 51.3404] } },
+          { type: 'Feature', properties: { zoneType: 'facility', name: 'Thomaskirche', category: 'Kirche', district: 'Mitte', radiusM: 150 }, geometry: { type: 'Point', coordinates: [12.3726, 51.3393] } },
+          { type: 'Feature', properties: { zoneType: 'facility', name: 'Universitätsklinikum Leipzig', category: 'Krankenhaus', district: 'Mitte', radiusM: 150 }, geometry: { type: 'Point', coordinates: [12.3886, 51.3304] } }
+        ]
+      };
+
+      const BASEMAPS = {
+        'osm-dark': { label: 'OSM Dark (Detail)', darkFilter: true, layers: [{ url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', options: { maxNativeZoom: 19, maxZoom: 19, attribution: '&copy; OpenStreetMap' } }] },
+        'esri-dark': { label: 'Esri Dark Gray (Nativ)', darkFilter: false, layers: [{ url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', options: { maxNativeZoom: 16, maxZoom: 19, attribution: 'Tiles &copy; Esri' } }] },
+        'osm-de-dark': { label: 'OSM Deutschland Dark', darkFilter: true, layers: [{ url: 'https://tile.openstreetmap.de/{z}/{x}/{y}.png', options: { maxNativeZoom: 18, maxZoom: 19, attribution: '&copy; OpenStreetMap DE' } }] },
+        'osm-light': { label: 'OSM Hell (Tagesansicht)', darkFilter: false, layers: [{ url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', options: { maxNativeZoom: 19, maxZoom: 19, attribution: '&copy; OpenStreetMap' } }] }
+      };
+
+      const FALLBACK_ORDER = ['osm-dark', 'esri-dark', 'osm-de-dark'];
+
+      function cloneDefaults() {
+        return { azimut: DEFAULT_STATE.azimut, fov: DEFAULT_STATE.fov, basemap: DEFAULT_STATE.basemap, layers: Object.assign({}, DEFAULT_STATE.layers) };
+      }
+
+      function loadState() {
+        const base = cloneDefaults();
+        try {
+          const raw = window.localStorage.getItem(STORAGE_KEY);
+          if (!raw) return base;
+          const p = JSON.parse(raw);
+          if (Number.isFinite(Number(p.azimut))) base.azimut = Math.min(359, Math.max(0, Math.round(Number(p.azimut))));
+          if (Number.isFinite(Number(p.fov))) base.fov = Math.min(360, Math.max(30, Math.round(Number(p.fov))));
+          if (typeof p.basemap === 'string' && BASEMAPS[p.basemap]) base.basemap = p.basemap;
+          if (p.layers && typeof p.layers === 'object') {
+            Object.keys(base.layers).forEach(k => { if (typeof p.layers[k] === 'boolean') base.layers[k] = p.layers[k]; });
+          }
+        } catch (_) {}
+        return base;
+      }
+
+      function saveState(state) {
+        try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+      }
+
+      let appState = loadState();
+
+      function normalizeDeg(deg) { return ((deg % 360) + 360) % 360; }
+      function angleDiff(a, b) { const d = Math.abs(normalizeDeg(a) - normalizeDeg(b)); return d > 180 ? 360 - d : d; }
+      function compassDir(deg) {
+        const dirs = ['N', 'NNO', 'NO', 'ONO', 'O', 'OSO', 'SO', 'SSO', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
+        return dirs[Math.round(normalizeDeg(deg) / 22.5) % 16];
+      }
+      function haversineMeters(lat1, lng1, lat2, lng2) {
+        const p1 = lat1 * DEG2RAD, p2 = lat2 * DEG2RAD, dp = (lat2 - lat1) * DEG2RAD, dl = (lng2 - lng1) * DEG2RAD;
+        const a = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
+        return 2 * EARTH_R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      }
+      function bearingDegrees(lat1, lng1, lat2, lng2) {
+        const p1 = lat1 * DEG2RAD, p2 = lat2 * DEG2RAD, dl = (lng2 - lng1) * DEG2RAD;
+        const y = Math.sin(dl) * Math.cos(p2);
+        const x = Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl);
+        return normalizeDeg(Math.atan2(y, x) * RAD2DEG);
+      }
+      function destPoint(lat, lng, bearingDeg, distMeters) {
+        const d = distMeters / EARTH_R, b = bearingDeg * DEG2RAD, p1 = lat * DEG2RAD, l1 = lng * DEG2RAD;
+        const p2 = Math.asin(Math.sin(p1) * Math.cos(d) + Math.cos(p1) * Math.sin(d) * Math.cos(b));
+        const l2 = l1 + Math.atan2(Math.sin(b) * Math.sin(d) * Math.cos(p1), Math.cos(d) - Math.sin(p1) * Math.sin(p2));
+        return [p2 * RAD2DEG, l2 * RAD2DEG];
+      }
+      function arcPoints(lat, lng, startDeg, endDeg, distMeters, steps) {
+        const pts = [];
+        for (let i = 0; i <= steps; i++) pts.push(destPoint(lat, lng, startDeg + ((endDeg - startDeg) * i) / steps, distMeters));
+        return pts;
+      }
+      function formatDistance(m) { return m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(2).replace('.', ',')} km`; }
+
+      const TOWER_BEARING = bearingDegrees(ANCHOR.lat, ANCHOR.lng, TOWER.lat, TOWER.lng);
+      const TOWER_DIST_M = haversineMeters(ANCHOR.lat, ANCHOR.lng, TOWER.lat, TOWER.lng);
+
+      const map = L.map('map', { center: [51.339, 12.380], zoom: 12, minZoom: 10, maxZoom: 19, zoomControl: false });
+      L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+      map.createPane('fovMaskPane').style.zIndex = 320;
+      map.getPane('fovMaskPane').style.pointerEvents = 'none';
+      map.createPane('ringsPane').style.zIndex = 340;
+      map.getPane('ringsPane').style.pointerEvents = 'none';
+      map.createPane('zonesPane').style.zIndex = 410;
+      map.createPane('towerPane').style.zIndex = 430;
+      map.getPane('towerPane').style.pointerEvents = 'none';
+
+      const fovRenderer = L.svg({ padding: 0.5, pane: 'fovMaskPane' }).addTo(map);
+      const ringsRenderer = L.svg({ padding: 0.5, pane: 'ringsPane' }).addTo(map);
+      const zonesRenderer = L.svg({ padding: 0.5, pane: 'zonesPane' }).addTo(map);
+      const towerRenderer = L.svg({ padding: 0.5, pane: 'towerPane' }).addTo(map);
+
+      function syncSvgDefsForRenderer(renderer) {
+        const svg = renderer && renderer._container;
+        const globalDefs = document.getElementById('global-hatch-defs');
+        if (!svg || !globalDefs || svg.querySelector('#hatch-verbot')) return;
+        const cloned = globalDefs.cloneNode(true);
+        cloned.removeAttribute('id');
+        svg.insertBefore(cloned, svg.firstChild);
+      }
+
+      function syncAllSvgDefs() {
+        syncSvgDefsForRenderer(zonesRenderer);
+        syncSvgDefsForRenderer(towerRenderer);
+      }
+      map.whenReady(syncAllSvgDefs);
+      map.on('layeradd', syncAllSvgDefs);
+
+      const basemapGroup = L.layerGroup().addTo(map);
+      const basemapSelect = document.getElementById('basemapSelect');
+      const tileStatusEl = document.getElementById('tileStatus');
+      const triedInCurrentChain = new Set();
+      let consecutiveTileErrors = 0;
+
+      function applyBasemap(basemapId, isAutoFallback) {
+        const actualId = BASEMAPS[basemapId] ? basemapId : 'osm-dark';
+        const cfg = BASEMAPS[actualId];
+        if (!isAutoFallback) triedInCurrentChain.clear();
+        triedInCurrentChain.add(actualId);
+        consecutiveTileErrors = 0;
+
+        basemapGroup.clearLayers();
+        const tilePane = map.getPane('tilePane');
+        if (tilePane) tilePane.classList.toggle('tile-dark-filter', Boolean(cfg.darkFilter));
+
+        cfg.layers.forEach(spec => {
+          const tl = L.tileLayer(spec.url, spec.options);
+          tl.on('tileload', () => { consecutiveTileErrors = 0; });
+          tl.on('tileerror', () => {
+            consecutiveTileErrors += 1;
+            if (consecutiveTileErrors >= 4) {
+              const nextId = FALLBACK_ORDER.find(id => !triedInCurrentChain.has(id));
+              if (nextId) applyBasemap(nextId, true);
+            }
+          });
+          tl.addTo(basemapGroup);
+        });
+
+        appState.basemap = actualId;
+        basemapSelect.value = actualId;
+        saveState(appState);
+        tileStatusEl.textContent = (isAutoFallback ? 'Auto-Fallback aktiv: ' : 'Tiles aktiv: ') + cfg.label;
+      }
+
+      const fovLayer = L.layerGroup();
+      const towerShadowLayer = L.layerGroup();
+      const ringsLayer = L.layerGroup();
+      const zonesLayer = L.layerGroup();
+      const customGeojsonLayer = L.layerGroup();
+      const spotsLayer = L.layerGroup();
+      const anchorLayer = L.layerGroup().addTo(map);
+
+      function syncLayerAttachments() {
+        const mapping = [
+          ['fov', fovLayer], ['tower', towerShadowLayer], ['rings', ringsLayer],
+          ['zones', zonesLayer], ['customGeojson', customGeojsonLayer], ['spots', spotsLayer]
+        ];
+        mapping.forEach(([key, grp]) => {
+          const enabled = Boolean(appState.layers[key]);
+          if (enabled && !map.hasLayer(grp)) map.addLayer(grp);
+          if (!enabled && map.hasLayer(grp)) map.removeLayer(grp);
+        });
+        syncAllSvgDefs();
+      }
+
+      const zonesStatusEl = document.getElementById('zonesStatus');
+      function renderBuiltInZones() {
+        zonesLayer.clearLayers();
+        const counts = { facility: 0, nsg: 0, lsg: 0 };
+        L.geoJSON(ZONES_GEOJSON, {
+          renderer: zonesRenderer,
+          pane: 'zonesPane',
+          pointToLayer: (feature, latlng) => {
+            counts.facility += 1;
+            return L.circle(latlng, { renderer: zonesRenderer, pane: 'zonesPane', className: 'zone-verbot-circle', radius: Number(feature.properties?.radiusM) || 150, color: '#ef4444', weight: 1.3, fillColor: '#ef4444', fillOpacity: 0.28 });
+          },
+          style: (feature) => {
+            const t = feature.properties?.zoneType;
+            if (t === 'NSG') { counts.nsg += 1; return { renderer: zonesRenderer, pane: 'zonesPane', className: 'zone-nsg-poly', color: '#dc2626', weight: 2, fillColor: '#dc2626', fillOpacity: 0.35 }; }
+            counts.lsg += 1; return { renderer: zonesRenderer, pane: 'zonesPane', className: 'zone-lsg-poly', color: '#f59e0b', weight: 1.4, dashArray: '5,4', fillColor: '#f59e0b', fillOpacity: 0.2 };
+          },
+          onEachFeature: (feature, layer) => {
+            const p = feature.properties || {};
+            layer.bindPopup(`<div class="pop-title">${p.name || 'Zone'}</div><div class="pop-note">${p.rule || (p.category ? p.category + ' · ~150 m Schutzbereich' : '')}</div>`);
+          }
+        }).addTo(zonesLayer);
+        syncAllSvgDefs();
+        zonesStatusEl.textContent = `Backup aktiv: ${counts.facility} Einzelbereiche, ${counts.nsg} NSG/FND & ${counts.lsg} LSG.`;
+      }
+
+      function renderRings() {
+        ringsLayer.clearLayers();
+        [500, 1500, 4000].forEach(r => {
+          L.circle([ANCHOR.lat, ANCHOR.lng], { renderer: ringsRenderer, pane: 'ringsPane', radius: r, color: '#38bdf8', weight: 1.4, opacity: 0.7, dashArray: '5,5', fill: false, interactive: false }).addTo(ringsLayer);
+          const pos = destPoint(ANCHOR.lat, ANCHOR.lng, 35, r);
+          L.marker(pos, { pane: 'ringsPane', interactive: false, icon: L.divIcon({ className: '', html: `<div class="ring-label">${r < 1000 ? r + ' m' : (r / 1000) + ' km'}</div>`, iconSize: [46, 18], iconAnchor: [23, 9] }) }).addTo(ringsLayer);
+        });
+      }
+
+      function renderTowerShadow() {
+        towerShadowLayer.clearLayers();
+        const bLeft = TOWER_BEARING - TOWER.halfWidthAngleDeg;
+        const bRight = TOWER_BEARING + TOWER.halfWidthAngleDeg;
+        const wedge = [
+          destPoint(ANCHOR.lat, ANCHOR.lng, bLeft, TOWER_DIST_M),
+          destPoint(ANCHOR.lat, ANCHOR.lng, bRight, TOWER_DIST_M),
+          ...arcPoints(ANCHOR.lat, ANCHOR.lng, bRight, bLeft, 14500, 10)
+        ];
+        L.polygon(wedge, { renderer: towerRenderer, pane: 'towerPane', className: 'tower-shadow-poly', color: '#fb7185', weight: 1.6, dashArray: '5,4', fillColor: '#f43f5e', fillOpacity: 0.35, interactive: false }).addTo(towerShadowLayer);
+        L.marker([TOWER.lat, TOWER.lng], { icon: L.divIcon({ className: '', html: '<div class="tower-marker"></div>', iconSize: [18, 18], iconAnchor: [9, 9] }) })
+          .bindPopup(`<div class="pop-title">${TOWER.name}</div><div class="pop-note">Distanz: ${formatDistance(TOWER_DIST_M)} · Peilung: ${Math.round(TOWER_BEARING)}° SW</div>`).addTo(towerShadowLayer);
+        syncAllSvgDefs();
+      }
+
+      const azimutSlider = document.getElementById('azimutSlider');
+      const fovSlider = document.getElementById('fovSlider');
+      const azimutValEl = document.getElementById('azimutVal');
+      const fovValEl = document.getElementById('fovVal');
+      azimutSlider.value = String(appState.azimut);
+      fovSlider.value = String(appState.fov);
+
+      function renderFov() {
+        const az = appState.azimut, fov = appState.fov;
+        azimutValEl.textContent = `${az}° · ${compassDir(az)}`;
+        fovValEl.textContent = `${fov}°`;
+        fovLayer.clearLayers();
+        const outerBox = [[50.4, 10.6], [52.2, 10.6], [52.2, 14.2], [50.4, 14.2]];
+        const holeRing = fov >= 360
+          ? arcPoints(ANCHOR.lat, ANCHOR.lng, 0, 360, 4000, 72)
+          : [[ANCHOR.lat, ANCHOR.lng], ...arcPoints(ANCHOR.lat, ANCHOR.lng, az - fov / 2, az + fov / 2, 4000, 36)];
+        L.polygon([outerBox, holeRing], { renderer: fovRenderer, pane: 'fovMaskPane', color: 'transparent', fillColor: '#050914', fillOpacity: appState.basemap === 'osm-light' ? 0.34 : 0.25, fillRule: 'evenodd', interactive: false }).addTo(fovLayer);
+        if (fov < 360) {
+          L.polygon([[ANCHOR.lat, ANCHOR.lng], ...arcPoints(ANCHOR.lat, ANCHOR.lng, az - fov / 2, az + fov / 2, 4000, 36)], { renderer: fovRenderer, pane: 'fovMaskPane', color: '#fbbf24', weight: 2, fillColor: '#fbbf24', fillOpacity: 0.04, interactive: false }).addTo(fovLayer);
+        }
+      }
+
+      FIREWORK_SPOTS.forEach(spot => {
+        const distM = haversineMeters(ANCHOR.lat, ANCHOR.lng, spot.lat, spot.lng);
+        const bearing = bearingDegrees(ANCHOR.lat, ANCHOR.lng, spot.lat, spot.lng);
+        const blocked = distM > TOWER_DIST_M - 15 && angleDiff(bearing, TOWER_BEARING) <= TOWER.halfWidthAngleDeg;
+        L.marker([spot.lat, spot.lng], { icon: L.divIcon({ className: '', html: `<div class="spot-marker ${blocked ? 'blocked' : ''}"></div>`, iconSize: [16, 16], iconAnchor: [8, 8] }) })
+          .bindPopup(`<div class="pop-title">${spot.name}</div><div class="pop-meta"><span class="pop-k">Distanz:</span><span class="pop-v">${formatDistance(distM)}</span><span class="pop-k">Peilung:</span><span class="pop-v">${Math.round(bearing)}° ${compassDir(bearing)}</span></div><div class="pop-note">${spot.note}</div>`)
+          .addTo(spotsLayer);
+      });
+      document.getElementById('lblSpots').textContent = `✨ Feuerwerk-Spots (${FIREWORK_SPOTS.length})`;
+
+      L.marker([ANCHOR.lat, ANCHOR.lng], { icon: L.divIcon({ className: '', html: '<div class="anchor-marker"><div class="anchor-pulse"></div><div class="anchor-core"></div></div>', iconSize: [26, 26], iconAnchor: [13, 13] }), zIndexOffset: 1000 })
+        .bindPopup(`<div class="pop-title">${ANCHOR.title}</div><div class="pop-note">${ANCHOR.address}</div>`).addTo(anchorLayer);
+
+      const geojsonInput = document.getElementById('geojsonUpload');
+      const uploadStatusEl = document.getElementById('uploadStatus');
+      const btnClearGeojson = document.getElementById('btnClearGeojson');
+      const chkCustomGeojson = document.getElementById('chkCustomGeojson');
+      const lblCustomGeojson = document.getElementById('lblCustomGeojson');
+
+      function updateCustomImportUi(count, fileName) {
+        lblCustomGeojson.textContent = `📂 Eigener GeoJSON-Import (${count})`;
+        chkCustomGeojson.disabled = count === 0;
+        btnClearGeojson.style.display = count > 0 ? 'inline-block' : 'none';
+        uploadStatusEl.textContent = count > 0 ? `Importiert: ${count} Objekt(e) aus „${fileName}“.` : 'Kein eigener GeoJSON-Export geladen.';
+      }
+
+      geojsonInput.addEventListener('change', (evt) => {
+        const file = evt.target.files && evt.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result));
+            customGeojsonLayer.clearLayers();
+            const layer = L.geoJSON(parsed, { renderer: zonesRenderer, pane: 'zonesPane', style: () => ({ className: 'zone-custom-poly', color: '#c084fc', weight: 1.8, fillColor: '#a855f7', fillOpacity: 0.3 }) }).addTo(customGeojsonLayer);
+            const count = layer.getLayers().length;
+            appState.layers.customGeojson = true;
+            chkCustomGeojson.checked = true;
+            syncLayerAttachments();
+            saveState(appState);
+            updateCustomImportUi(count, file.name);
+          } catch (err) {
+            uploadStatusEl.textContent = `Fehler: ${err.message}`;
+          } finally {
+            geojsonInput.value = '';
+          }
+        };
+        reader.readAsText(file, 'utf-8');
+      });
+
+      btnClearGeojson.addEventListener('click', () => {
+        customGeojsonLayer.clearLayers();
+        appState.layers.customGeojson = false;
+        chkCustomGeojson.checked = false;
+        syncLayerAttachments();
+        saveState(appState);
+        updateCustomImportUi(0, '');
+      });
+
+      azimutSlider.addEventListener('input', () => { appState.azimut = Number(azimutSlider.value); renderFov(); saveState(appState); });
+      fovSlider.addEventListener('input', () => { appState.fov = Number(fovSlider.value); renderFov(); saveState(appState); });
+      document.querySelectorAll('[data-az]').forEach(btn => btn.addEventListener('click', () => {
+        appState.azimut = Number(btn.getAttribute('data-az'));
+        appState.fov = Number(btn.getAttribute('data-fov'));
+        azimutSlider.value = String(appState.azimut);
+        fovSlider.value = String(appState.fov);
+        renderFov();
+        saveState(appState);
+      }));
+      basemapSelect.addEventListener('change', () => applyBasemap(basemapSelect.value, false));
+      document.getElementById('btnCenterAnchor').addEventListener('click', () => map.setView([ANCHOR.lat, ANCHOR.lng], 14, { animate: true }));
+      document.getElementById('btnFitCity').addEventListener('click', () => map.fitBounds([[51.275, 12.245], [51.420, 12.525]], { padding: [24, 24] }));
+      document.getElementById('btnFitFov').addEventListener('click', () => map.setView([ANCHOR.lat, ANCHOR.lng], 13, { animate: true }));
+
+      const layerCheckboxes = {
+        fov: document.getElementById('chkFov'),
+        tower: document.getElementById('chkTower'),
+        rings: document.getElementById('chkRings'),
+        zones: document.getElementById('chkZones'),
+        customGeojson: chkCustomGeojson,
+        spots: document.getElementById('chkSpots')
+      };
+      Object.entries(layerCheckboxes).forEach(([key, chk]) => {
+        chk.checked = Boolean(appState.layers[key]);
+        chk.addEventListener('change', () => { appState.layers[key] = chk.checked; syncLayerAttachments(); saveState(appState); });
+      });
+
+      document.getElementById('btnResetSettings').addEventListener('click', () => {
+        appState = cloneDefaults();
+        try { window.localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+        azimutSlider.value = String(appState.azimut);
+        fovSlider.value = String(appState.fov);
+        Object.entries(layerCheckboxes).forEach(([key, chk]) => { chk.checked = Boolean(appState.layers[key]); });
+        applyBasemap(appState.basemap, false);
+        syncLayerAttachments();
+        renderFov();
+        map.setView([51.339, 12.380], 12, { animate: true });
+      });
+
+      const panelToggleBtn = document.getElementById('panelToggleBtn');
+      const controlPanel = document.getElementById('controlPanel');
+      const legendToggle = document.getElementById('legendToggle');
+      const legendBody = document.getElementById('legendBody');
+      function setPanelOpen(open) { controlPanel.classList.toggle('collapsed', !open); panelToggleBtn.setAttribute('aria-expanded', String(open)); document.getElementById('panelChevron').textContent = open ? '▾' : '▸'; }
+      function setLegendOpen(open) { legendBody.classList.toggle('collapsed', !open); legendToggle.setAttribute('aria-expanded', String(open)); document.getElementById('legendChevron').textContent = open ? '▾' : '▸'; }
+      if (window.innerWidth < 768) { setPanelOpen(false); setLegendOpen(false); }
+      panelToggleBtn.addEventListener('click', () => setPanelOpen(controlPanel.classList.contains('collapsed')));
+      legendToggle.addEventListener('click', () => setLegendOpen(legendBody.classList.contains('collapsed')));
+
+      applyBasemap(appState.basemap, false);
+      renderRings();
+      renderTowerShadow();
+      renderFov();
+      renderBuiltInZones();
+      syncLayerAttachments();
+    })();
+  </script>
+</body>
+</html>
